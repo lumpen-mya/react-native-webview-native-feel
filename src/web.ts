@@ -1,20 +1,23 @@
 /**
- * Web-side helpers. Import from `react-native-webview-native-feel/web` in the
- * page that runs inside the WebView. No React Native dependency.
+ * Helpers for the web page running inside the WebView.
+ * Import from `react-native-webview-native-feel/web`. No React Native dependency.
  */
-import { CHANGE_EVENT, GLOBAL_KEY, type NativeFeelState } from "./script";
+import { CHANGE_EVENT, GLOBAL_KEY, type PageState } from './script';
 
-export type { NativeFeelState, Insets, ColorScheme } from "./script";
+export type { PageState, ColorScheme } from './script';
+export type { Insets } from './insets';
+export { CHANGE_EVENT, GLOBAL_KEY };
 
-declare global {
-  interface Window {
-    [GLOBAL_KEY]?: NativeFeelState;
-  }
-}
+type Win = { [GLOBAL_KEY]?: { state: PageState | null } } & {
+  addEventListener(t: string, fn: (e: unknown) => void): void;
+  removeEventListener(t: string, fn: (e: unknown) => void): void;
+};
+declare const window: unknown;
+const win = (): Win | undefined => (typeof window === 'undefined' ? undefined : (window as unknown as Win));
 
 /** Current state injected by the app, or `undefined` in a normal browser. */
-export function getNativeFeel(): NativeFeelState | undefined {
-  return typeof window === "undefined" ? undefined : window[GLOBAL_KEY];
+export function getNativeFeel(): PageState | undefined {
+  return win()?.[GLOBAL_KEY]?.state ?? undefined;
 }
 
 export function isInNativeFeelWebView(): boolean {
@@ -22,10 +25,10 @@ export function isInNativeFeelWebView(): boolean {
 }
 
 /** Subscribe to inset/theme updates pushed by the app. Returns an unsubscribe function. */
-export function onNativeFeelChange(
-  cb: (state: NativeFeelState) => void,
-): () => void {
-  const handler = (e: Event) => cb((e as CustomEvent<NativeFeelState>).detail);
-  window.addEventListener(CHANGE_EVENT, handler);
-  return () => window.removeEventListener(CHANGE_EVENT, handler);
+export function onNativeFeelChange(cb: (state: PageState) => void): () => void {
+  const w = win();
+  if (!w) return () => {};
+  const handler = (e: unknown) => cb((e as { detail: PageState }).detail);
+  w.addEventListener(CHANGE_EVENT, handler);
+  return () => w.removeEventListener(CHANGE_EVENT, handler);
 }

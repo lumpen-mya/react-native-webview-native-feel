@@ -1,30 +1,25 @@
-export type Edge = "top" | "right" | "bottom" | "left";
-export type Insets = {
-    top: number;
-    right: number;
-    bottom: number;
-    left: number;
-};
-export type ColorScheme = "light" | "dark";
-export type ThemeAttribute = "class" | "data-theme" | "both";
-export type NativeFeelState = {
+import type { Insets } from './insets';
+export type ColorScheme = 'light' | 'dark';
+/** Global object installed in the page. */
+export declare const GLOBAL_KEY = "RNNativeFeel";
+/** `window` event fired with the new state on every update. */
+export declare const CHANGE_EVENT = "rnnativefeel";
+export type PageState = {
     insets: Insets;
     colorScheme: ColorScheme;
-    /** Page background painted before the web app renders (prevents white flash). */
-    backgroundColor?: string;
+    /** Painted on <html> with the lowest priority, so the page's own CSS wins once loaded. */
+    backgroundColor: string | null;
+    /** Attribute set on <html> to the color scheme, e.g. data-theme="dark". */
+    themeAttribute: string | null;
+    /** Class toggled on <html> in dark mode, e.g. "dark" for Tailwind. */
+    darkClass: string | null;
+    /** Make matchMedia('(prefers-color-scheme: dark)') follow the app instead of the OS. */
+    patchMatchMedia: boolean;
+    /** CSS variable prefix. Variables are `${prefix}top|right|bottom|left`. */
+    cssPrefix: string;
 };
-export type ScriptOptions = {
-    /** CSS custom property prefix. Default: `--safe-area-inset` → `--safe-area-inset-top` … */
-    cssVarPrefix?: string;
-    /** How the color scheme is exposed on `<html>`. Default: `both`. */
-    themeAttribute?: ThemeAttribute;
-};
-export declare const DEFAULT_CSS_VAR_PREFIX = "--safe-area-inset";
-export declare const CHANGE_EVENT = "nativefeelchange";
-export declare const GLOBAL_KEY = "__RN_NATIVE_FEEL__";
-/** Zero out edges the native side already pads, so the web side does not double-pad. */
-export declare function pickEdges(insets: Insets, edges?: readonly Edge[]): Insets;
-/** For `injectedJavaScriptBeforeContentLoaded`: runs before the page's own scripts. */
-export declare function buildInjectionScript(state: NativeFeelState, options?: ScriptOptions): string;
-/** For `webViewRef.current.injectJavaScript()` when insets or theme change at runtime. */
-export declare const buildUpdateScript: typeof buildInjectionScript;
+/**
+ * Installs the page runtime (once) and applies `state`.
+ * Use for both `injectedJavaScriptBeforeContentLoaded` and later `injectJavaScript` calls.
+ */
+export declare function nativeFeelScript(state: PageState): string;

@@ -1,44 +1,60 @@
-import { type StyleProp, type ViewStyle } from "react-native";
-import type WebView from "react-native-webview";
-import { type ColorScheme, type Edge, type Insets, type ScriptOptions } from "./script";
+import type React from 'react';
+import { type LayoutChangeEvent, type View, type ViewStyle } from 'react-native';
+import type { WebView, WebViewProps } from 'react-native-webview';
+import { type Insets } from './insets';
+import { type ColorScheme, type PageState } from './script';
+export type Edge = keyof Insets;
 export type BackgroundColor = string | {
     light: string;
     dark: string;
 };
-export type NativeFeelOptions = ScriptOptions & {
-    /** Force a scheme. Default: the device scheme from `useColorScheme()`. */
+export type NativeFeelOptions = {
+    /** Theme pushed into the page. Default: the device scheme from `useColorScheme()`. */
     colorScheme?: ColorScheme | null;
-    /** Override insets. Default: `useSafeAreaInsets()`. */
-    insets?: Insets;
-    /**
-     * Edges the web page should pad itself. Leave out edges your native layout
-     * already pads (e.g. a native header covers `top`). Default: all four.
-     */
+    /** Shown before the page paints (native view + <html>). Default `{ light: '#FFFFFF', dark: '#000000' }`. `null` to skip. */
+    backgroundColor?: BackgroundColor | null;
+    /** Edges whose insets are injected. Default all four. `[]` injects zeros. */
     edges?: readonly Edge[];
-    /** Painted on the native WebView and on `<html>` before first paint. */
-    backgroundColor?: BackgroundColor;
+    /**
+     * Fixed insets instead of measuring where the WebView sits. Skips the one-frame measurement.
+     * Default: safe area insets overlapping the WebView's actual position.
+     */
+    insets?: Insets;
+    /** Attribute on <html> set to "light"/"dark". Default `'data-theme'`. `null` to skip. */
+    themeAttribute?: string | null;
+    /** Class toggled on <html> in dark mode (e.g. `'dark'` for Tailwind). Default none. */
+    darkClass?: string | null;
+    /** Make `matchMedia('(prefers-color-scheme: dark)')` follow the app. Default true. */
+    patchMatchMedia?: boolean;
+    /** CSS variable prefix. Default `'--rn-safe-area-inset-'`. */
+    cssPrefix?: string;
 };
-export type NativeFeelWebViewProps = {
-    injectedJavaScriptBeforeContentLoaded: string;
-    style: StyleProp<ViewStyle>;
-    containerStyle: StyleProp<ViewStyle>;
+/** Instance type of `View` (a class in older RN types, a host element in newer ones). */
+type ViewRef = React.ComponentRef<typeof View>;
+export type NativeFeelContainerProps = {
+    ref: React.RefObject<ViewRef | null>;
+    collapsable: false;
+    onLayout: (e: LayoutChangeEvent) => void;
+};
+export type NativeFeelWebViewProps = Pick<WebViewProps, 'injectedJavaScriptBeforeContentLoaded' | 'onLoadEnd' | 'contentInsetAdjustmentBehavior' | 'automaticallyAdjustContentInsets'> & {
+    style: ViewStyle | undefined;
 };
 /**
- * Returns a ref and props to spread on `<WebView>` so the page gets safe-area
- * CSS variables and the app's color scheme before its first paint, and keeps
- * them in sync afterwards.
+ * For your own `<WebView>`:
+ *
+ *   const { ref, containerProps, webViewProps, ready } = useNativeFeelWebView();
+ *   <View style={{ flex: 1 }} {...containerProps}>
+ *     {ready && <WebView ref={ref} {...webViewProps} source={...} />}
+ *   </View>
+ *
+ * The wrapping View is measured to know which safe area insets overlap the WebView.
+ * If you pass your own `onLoadEnd`, call `webViewProps.onLoadEnd` from it too.
  */
 export declare function useNativeFeelWebView(options?: NativeFeelOptions): {
-    ref: import("react").RefObject<WebView<{}> | null>;
+    ref: React.RefObject<WebView<{}> | null>;
+    containerProps: NativeFeelContainerProps;
     webViewProps: NativeFeelWebViewProps;
-    state: {
-        insets: {
-            top: number;
-            right: number;
-            bottom: number;
-            left: number;
-        };
-        colorScheme: ColorScheme;
-        backgroundColor: string | undefined;
-    };
+    ready: boolean;
+    state: PageState;
 };
+export {};

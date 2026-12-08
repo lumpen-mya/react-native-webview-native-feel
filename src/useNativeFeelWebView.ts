@@ -1,99 +1,139 @@
-import { useEffect, useMemo, useRef } from "react";
-import { useColorScheme, type StyleProp, type ViewStyle } from "react-native";
-import type WebView from "react-native-webview";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  buildInjectionScript,
-  buildUpdateScript,
-  pickEdges,
-  type ColorScheme,
-  type Edge,
-  type Insets,
-  type ScriptOptions,
-} from "./script";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type React from 'react';
+import { Platform, useColorScheme, type LayoutChangeEvent, type View, type ViewStyle } from 'react-native';
+import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { WebView, WebViewProps } from 'react-native-webview';
+import { insetsWithin, type Insets, type Rect } from './insets';
+import { nativeFeelScript, type ColorScheme, type PageState } from './script';
 
+export type Edge = keyof Insets;
 export type BackgroundColor = string | { light: string; dark: string };
 
-export type NativeFeelOptions = ScriptOptions & {
-  /** Force a scheme. Default: the device scheme from `useColorScheme()`. */
+export type NativeFeelOptions = {
+  /** Theme pushed into the page. Default: the device scheme from `useColorScheme()`. */
   colorScheme?: ColorScheme | null;
-  /** Override insets. Default: `useSafeAreaInsets()`. */
-  insets?: Insets;
-  /**
-   * Edges the web page should pad itself. Leave out edges your native layout
-   * already pads (e.g. a native header covers `top`). Default: all four.
-   */
+  /** Shown before the page paints (native view + <html>). Default `{ light: '#FFFFFF', dark: '#000000' }`. `null` to skip. */
+  backgroundColor?: BackgroundColor | null;
+  /** Edges whose insets are injected. Default all four. `[]` injects zeros. */
   edges?: readonly Edge[];
-  /** Painted on the native WebView and on `<html>` before first paint. */
-  backgroundColor?: BackgroundColor;
+  /**
+   * Fixed insets instead of measuring where the WebView sits. Skips the one-frame measurement.
+   * Default: safe area insets overlapping the WebView's actual position.
+   */
+  insets?: Insets;
+  /** Attribute on <html> set to "light"/"dark". Default `'data-theme'`. `null` to skip. */
+  themeAttribute?: string | null;
+  /** Class toggled on <html> in dark mode (e.g. `'dark'` for Tailwind). Default none. */
+  darkClass?: string | null;
+  /** Make `matchMedia('(prefers-color-scheme: dark)')` follow the app. Default true. */
+  patchMatchMedia?: boolean;
+  /** CSS variable prefix. Default `'--rn-safe-area-inset-'`. */
+  cssPrefix?: string;
 };
 
-export type NativeFeelWebViewProps = {
-  injectedJavaScriptBeforeContentLoaded: string;
-  style: StyleProp<ViewStyle>;
-  containerStyle: StyleProp<ViewStyle>;
+const DEFAULT_BG = { light: '#FFFFFF', dark: '#000000' };
+const ALL_EDGES: readonly Edge[] = ['top', 'right', 'bottom', 'left'];
+const ZERO: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/** Instance type of `View` (a class in older RN types, a host element in newer ones). */
+type ViewRef = React.ComponentRef<typeof View>;
+
+export type NativeFeelContainerProps = {
+  ref: React.RefObject<ViewRef | null>;
+  collapsable: false;
+  onLayout: (e: LayoutChangeEvent) => void;
 };
 
-function resolveBg(bg: BackgroundColor | undefined, scheme: ColorScheme) {
-  if (!bg) return undefined;
-  return typeof bg === "string" ? bg : bg[scheme];
-}
+export type NativeFeelWebViewProps = Pick<
+  WebViewProps,
+  'injectedJavaScriptBeforeContentLoaded' | 'onLoadEnd' | 'contentInsetAdjustmentBehavior' | 'automaticallyAdjustContentInsets'
+> & { style: ViewStyle | undefined };
 
 /**
- * Returns a ref and props to spread on `<WebView>` so the page gets safe-area
- * CSS variables and the app's color scheme before its first paint, and keeps
- * them in sync afterwards.
+ * For your own `<WebView>`:
+ *
+ *   const { ref, containerProps, webViewProps, ready } = useNativeFeelWebView();
+ *   <View style={{ flex: 1 }} {...containerProps}>
+ *     {ready && <WebView ref={ref} {...webViewProps} source={...} />}
+ *   </View>
+ *
+ * The wrapping View is measured to know which safe area insets overlap the WebView.
+ * If you pass your own `onLoadEnd`, call `webViewProps.onLoadEnd` from it too.
  */
 export function useNativeFeelWebView(options: NativeFeelOptions = {}) {
+  const {
+    colorScheme,
+    backgroundColor = DEFAULT_BG,
+    edges = ALL_EDGES,
+    insets: fixedInsets,
+    themeAttribute = 'data-theme',
+    darkClass = null,
+    patchMatchMedia = true,
+    cssPrefix = '--rn-safe-area-inset-',
+  } = options;
+
   const deviceScheme = useColorScheme();
-  const deviceInsets = useSafeAreaInsets();
+  const scheme: ColorScheme = colorScheme ?? (deviceScheme === 'dark' ? 'dark' : 'light');
+  const bg = backgroundColor == null ? null : typeof backgroundColor === 'string' ? backgroundColor : backgroundColor[scheme];
+
+  const safe = useSafeAreaInsets();
+  const frame = useSafeAreaFrame();
+  const containerRef = useRef<ViewRef>(null);
+  // WebView<{}>: the default generic (undefined) makes its props `never` when used with a ref.
   const ref = useRef<WebView<{}>>(null);
+  const [rect, setRect] = useState<Rect | null>(null);
 
-  const colorScheme: ColorScheme =
-    options.colorScheme ?? (deviceScheme === "dark" ? "dark" : "light");
-  const raw = options.insets ?? deviceInsets;
-  const { top, right, bottom, left } = pickEdges(raw, options.edges);
-  const backgroundColor = resolveBg(options.backgroundColor, colorScheme);
-  const { cssVarPrefix, themeAttribute } = options;
+  const measure = useCallback(() => {
+    // measure() page coords share the root-view origin with safe-area-context.
+    // measureInWindow() on Android edge-to-edge is offset by the status bar height.
+    containerRef.current?.measure((_x, _y, width, height, x, y) => {
+      if (width == null || height == null) return;
+      setRect((prev) =>
+        prev && prev.x === x && prev.y === y && prev.width === width && prev.height === height ? prev : { x, y, width, height },
+      );
+    });
+  }, []);
+  useEffect(measure, [measure, safe.top, safe.bottom, safe.left, safe.right, frame.width, frame.height]);
+  const onLayout = useCallback((_: LayoutChangeEvent) => measure(), [measure]);
 
-  const state = useMemo(
-    () => ({
-      insets: { top, right, bottom, left },
-      colorScheme,
-      backgroundColor,
-    }),
-    [top, right, bottom, left, colorScheme, backgroundColor],
+  const edgeKey = edges.join(',');
+  const insets = useMemo<Insets>(() => {
+    const base = fixedInsets ?? (rect ? insetsWithin(safe, frame, rect) : ZERO);
+    const out = { ...ZERO };
+    for (const e of edgeKey.split(',') as Edge[]) if (e in out) out[e] = Math.max(0, Math.round(base[e] * 100) / 100);
+    return out;
+  }, [fixedInsets?.top, fixedInsets?.right, fixedInsets?.bottom, fixedInsets?.left, rect, safe, frame, edgeKey]);
+
+  const state = useMemo<PageState>(
+    () => ({ insets, colorScheme: scheme, backgroundColor: bg, themeAttribute, darkClass, patchMatchMedia, cssPrefix }),
+    [insets, scheme, bg, themeAttribute, darkClass, patchMatchMedia, cssPrefix],
   );
-  const scriptOptions = useMemo(
-    () => ({ cssVarPrefix, themeAttribute }),
-    [cssVarPrefix, themeAttribute],
-  );
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
-  // The first value goes in via injectedJavaScriptBeforeContentLoaded; later
-  // changes (rotation, theme toggle) are pushed into the live page.
-  const isFirst = useRef(true);
+  // Push changes (rotation, theme switch, layout move) into the page. Harmless before load:
+  // the before-content script already carries the latest state, and onLoadEnd re-applies it.
+  const mounted = useRef(false);
   useEffect(() => {
-    if (isFirst.current) {
-      isFirst.current = false;
-      return;
-    }
-    ref.current?.injectJavaScript(buildUpdateScript(state, scriptOptions));
-  }, [state, scriptOptions]);
+    if (mounted.current) ref.current?.injectJavaScript(nativeFeelScript(state));
+    mounted.current = true;
+  }, [state]);
 
-  const webViewProps: NativeFeelWebViewProps = useMemo(() => {
-    // WKWebView and Android WebView are white until the page paints.
-    const bg: ViewStyle | undefined = backgroundColor
-      ? { backgroundColor }
-      : undefined;
-    return {
-      injectedJavaScriptBeforeContentLoaded: buildInjectionScript(
-        state,
-        scriptOptions,
-      ),
-      style: bg,
-      containerStyle: bg,
-    };
-  }, [state, scriptOptions, backgroundColor]);
+  const onLoadEnd = useCallback(() => {
+    ref.current?.injectJavaScript(nativeFeelScript(stateRef.current));
+  }, []);
 
-  return { ref, webViewProps, state };
+  const injectsInsets = edgeKey.length > 0;
+  const webViewProps: NativeFeelWebViewProps = {
+    ...(Platform.OS === 'ios' && injectsInsets ? { contentInsetAdjustmentBehavior: 'never' as const, automaticallyAdjustContentInsets: false } : null),
+    style: bg ? { backgroundColor: bg } : undefined,
+    injectedJavaScriptBeforeContentLoaded: nativeFeelScript(state),
+    onLoadEnd,
+  };
+  const containerProps: NativeFeelContainerProps = { ref: containerRef, collapsable: false, onLayout };
+
+  // Wait for the first measurement so the page never starts with wrong insets.
+  const ready = fixedInsets != null || rect != null;
+
+  return { ref, containerProps, webViewProps, ready, state };
 }

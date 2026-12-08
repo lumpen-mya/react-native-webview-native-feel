@@ -1,25 +1,77 @@
 {
   "name": "react-native-webview-native-feel",
   "version": "0.1.0",
-  "description": "Make react-native-webview pages feel native: safe-area CSS variables and app dark mode applied before first paint, no white flash.",
-  "license": "MIT",
-  "author": "lumpen-mya",
+  "description": "Make react-native-webview pages feel native: inject safe area insets as CSS variables (relative to where the WebView actually sits), sync the app's light/dark theme into the page before first paint, and remove the white flash. Expo and bare React Native, iOS and Android.",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "react-native": "src/index.ts",
+  "source": "src/index.ts",
+  "files": [
+    "src",
+    "lib",
+    "llms.txt",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "rm -rf lib && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "react-native",
+    "expo",
+    "react-native-webview",
+    "webview",
+    "safe-area",
+    "safe-area-insets",
+    "env-safe-area-inset",
+    "css-variables",
+    "notch",
+    "dark-mode",
+    "color-scheme",
+    "prefers-color-scheme",
+    "theme-sync",
+    "white-flash",
+    "hybrid-app",
+    "edge-to-edge",
+    "wkwebview",
+    "android-webview",
+    "inject-javascript",
+    "next-themes",
+    "tailwind-dark-mode"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/lumpen-mya/react-native-webview-native-feel.git"
   },
-  "keywords": [
-    "react-native",
-    "webview",
-    "react-native-webview",
-    "safe-area",
-    "dark-mode",
-    "insets",
-    "hybrid"
-  ],
-  "main": "lib/index.js",
-  "types": "lib/index.d.ts",
-  "react-native": "src/index.ts",
+  "bugs": {
+    "url": "https://github.com/lumpen-mya/react-native-webview-native-feel/issues"
+  },
+  "homepage": "https://github.com/lumpen-mya/react-native-webview-native-feel#readme",
+  "author": "lumpen-mya",
+  "license": "MIT",
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.71",
+    "react-native-safe-area-context": ">=4",
+    "react-native-webview": ">=13"
+  },
+  "devDependencies": {
+    "@types/react": "19.1",
+    "@types/react-test-renderer": "19.1",
+    "jsdom": "^25.0.1",
+    "react": "^19.1.0",
+    "react-native": "^0.81.4",
+    "react-native-safe-area-context": "^5.6.2",
+    "react-native-webview": "^14.0.1",
+    "react-test-renderer": "^19.1.0",
+    "typescript": "5.6",
+    "vitest": "^2.1.9"
+  },
   "exports": {
     ".": {
       "types": "./lib/index.d.ts",
@@ -31,35 +83,5 @@
       "default": "./lib/web.js"
     },
     "./package.json": "./package.json"
-  },
-  "files": [
-    "lib",
-    "src",
-    "README.md",
-    "LICENSE"
-  ],
-  "sideEffects": false,
-  "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "prepublishOnly": "npm run build"
-  },
-  "peerDependencies": {
-    "react": "*",
-    "react-native": "*",
-    "react-native-safe-area-context": ">=4",
-    "react-native-webview": ">=11"
-  },
-  "devDependencies": {
-    "@types/jsdom": "^30.0.0",
-    "@types/react": "^19.3.3",
-    "jsdom": "^29.1.1",
-    "react": "^19.3.1",
-    "react-native": "^0.83.10",
-    "react-native-safe-area-context": "^5.11.1",
-    "react-native-webview": "^14.0.1",
-    "typescript": "^7.0.2",
-    "vitest": "^4.1.12"
   }
 }

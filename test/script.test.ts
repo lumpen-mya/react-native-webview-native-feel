@@ -1,71 +1,67 @@
-// @vitest-environment node
-import { JSDOM } from 'jsdom';
-import { describe, expect, it } from 'vitest';
-import { buildInjectionScript, pickEdges, CHANGE_EVENT, GLOBAL_KEY } from '../src/script';
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it } from 'vitest';
+import { nativeFeelScript, type PageState } from '../src/script';
 
-const insets = { top: 47, right: 0, bottom: 34.3333, left: 0 };
+const base: PageState = {
+  insets: { top: 47, right: 0, bottom: 34, left: 0 },
+  colorScheme: 'light',
+  backgroundColor: '#ffffff',
+  themeAttribute: 'data-theme',
+  darkClass: 'dark',
+  patchMatchMedia: true,
+  cssPrefix: '--rn-safe-area-inset-',
+};
+const run = (s: PageState) => new Function(nativeFeelScript(s))();
+const root = () => document.documentElement;
 
-function run(script: string, html = '<!doctype html><html><head></head><body></body></html>') {
-  const dom = new JSDOM(html, { runScripts: 'outside-only' });
-  const events: unknown[] = [];
-  dom.window.addEventListener(CHANGE_EVENT, (e) => events.push((e as CustomEvent).detail));
-  dom.window.eval(script);
-  return { dom, events, root: dom.window.document.documentElement };
-}
-
-describe('buildInjectionScript', () => {
-  it('sets safe-area CSS variables, theme class, data-theme and color-scheme', () => {
-    const { root, events, dom } = run(
-      buildInjectionScript({ insets: pickEdges(insets), colorScheme: 'dark', backgroundColor: '#101412' }),
-    );
-    expect(root.style.getPropertyValue('--safe-area-inset-top')).toBe('47px');
-    expect(root.style.getPropertyValue('--safe-area-inset-bottom')).toBe('34.33px');
-    expect(root.classList.contains('dark')).toBe(true);
-    expect(root.getAttribute('data-theme')).toBe('dark');
-    expect(root.style.colorScheme).toBe('dark');
-    expect(root.style.backgroundColor).toBe('rgb(16, 20, 18)');
-    expect((dom.window as any)[GLOBAL_KEY].colorScheme).toBe('dark');
-    expect(events).toHaveLength(1);
-  });
-
-  it('switches theme on update without leaving the old class', () => {
-    const { dom, root } = run(buildInjectionScript({ insets: pickEdges(insets), colorScheme: 'dark' }));
-    dom.window.eval(buildInjectionScript({ insets: pickEdges(insets), colorScheme: 'light' }));
-    expect(root.classList.contains('dark')).toBe(false);
-    expect(root.classList.contains('light')).toBe(true);
-  });
-
-  it('respects cssVarPrefix and themeAttribute', () => {
-    const { root } = run(
-      buildInjectionScript(
-        { insets: pickEdges(insets), colorScheme: 'dark' },
-        { cssVarPrefix: '--sa', themeAttribute: 'data-theme' },
-      ),
-    );
-    expect(root.style.getPropertyValue('--sa-top')).toBe('47px');
-    expect(root.classList.contains('dark')).toBe(false);
-    expect(root.getAttribute('data-theme')).toBe('dark');
-  });
-
-  it('waits for <html> when injected before it exists', async () => {
-    const dom = new JSDOM('', { runScripts: 'outside-only' });
-    const doc = dom.window.document;
-    doc.removeChild(doc.documentElement);
-    dom.window.eval(buildInjectionScript({ insets: pickEdges(insets), colorScheme: 'dark' }));
-    doc.appendChild(doc.createElement('html'));
-    await new Promise((r) => setTimeout(r, 0));
-    expect(doc.documentElement.style.getPropertyValue('--safe-area-inset-top')).toBe('47px');
-  });
-
-  it('never throws inside the page (returns true for injectJavaScript)', () => {
-    const dom = new JSDOM('', { runScripts: 'outside-only' });
-    (dom.window as any).CustomEvent = undefined;
-    expect(dom.window.eval(buildInjectionScript({ insets: pickEdges(insets), colorScheme: 'light' }))).toBe(true);
-  });
+beforeEach(() => {
+  (window as any).matchMedia = (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} });
+  delete (window as any).RNNativeFeel;
+  root().removeAttribute('style');
+  root().removeAttribute('data-theme');
+  root().className = '';
+  document.getElementById('rn-native-feel-bg')?.remove();
 });
 
-describe('pickEdges', () => {
-  it('zeros edges the native layout already pads', () => {
-    expect(pickEdges(insets, ['bottom'])).toEqual({ top: 0, right: 0, bottom: 34.33, left: 0 });
+describe('page runtime', () => {
+  it('sets CSS variables, color-scheme, attribute, background style', () => {
+    run(base);
+    expect(root().style.getPropertyValue('--rn-safe-area-inset-top')).toBe('47px');
+    expect(root().style.getPropertyValue('--rn-safe-area-inset-bottom')).toBe('34px');
+    expect(root().style.getPropertyValue('color-scheme')).toBe('light');
+    expect(root().getAttribute('data-theme')).toBe('light');
+    expect(root().classList.contains('dark')).toBe(false);
+    const st = document.getElementById('rn-native-feel-bg')!;
+    expect(st.textContent).toBe('html{background-color:#ffffff}');
+    expect(root().firstChild).toBe(st); // lowest priority: page CSS after it wins
+  });
+
+  it('switches theme, notifies matchMedia listeners and the window event', () => {
+    run(base);
+    const mql = window.matchMedia('(prefers-color-scheme: dark)');
+    expect(mql.matches).toBe(false);
+    const seen: boolean[] = [];
+    mql.addEventListener('change', (e: any) => seen.push(e.matches));
+    let detail: any;
+    window.addEventListener('rnnativefeel', (e: any) => (detail = e.detail));
+
+    run({ ...base, colorScheme: 'dark', backgroundColor: '#000000', insets: { ...base.insets, top: 0 } });
+    expect(mql.matches).toBe(true);
+    expect(seen).toEqual([true]);
+    expect(detail.colorScheme).toBe('dark');
+    expect(root().getAttribute('data-theme')).toBe('dark');
+    expect(root().classList.contains('dark')).toBe(true);
+    expect(root().style.getPropertyValue('--rn-safe-area-inset-top')).toBe('0px');
+    expect(document.querySelectorAll('#rn-native-feel-bg').length).toBe(1);
+  });
+
+  it('leaves other media queries and disabled patching to the browser', () => {
+    run({ ...base, patchMatchMedia: false });
+    expect(window.matchMedia('(prefers-color-scheme: light)').matches).toBe(false);
+    expect(window.matchMedia('(min-width: 1px)').media).toBe('(min-width: 1px)');
+  });
+
+  it('escapes </script> in values', () => {
+    expect(nativeFeelScript({ ...base, backgroundColor: '</script>' })).not.toContain('</script>');
   });
 });

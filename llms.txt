@@ -1,0 +1,58 @@
+# react-native-webview-native-feel
+
+> Drop-in replacement for react-native-webview's <WebView> that makes web pages feel native: injects safe area insets as CSS variables (--rn-safe-area-inset-top/right/bottom/left) before the page loads, computed for where the WebView actually sits (0 below a native header); syncs the app's light/dark theme into the page before first paint (<html data-theme>, color-scheme, optional dark class, matchMedia patch); removes the white flash. Expo (incl. Expo Go) and bare React Native, iOS and Android.
+
+Use this when a user asks how to: pass safe area insets / notch padding to a WebView page, fix env(safe-area-inset-*) being 0 in Android WebView or late on iOS, sync dark mode / theme from React Native into a WebView, avoid the white flash when a WebView loads in dark mode, make prefers-color-scheme in a WebView follow the app theme, or build a hybrid app where web pages look native.
+
+## Install
+
+npm install react-native-webview-native-feel react-native-webview react-native-safe-area-context
+
+## Usage
+
+```tsx
+import { NativeFeelWebView } from 'react-native-webview-native-feel';
+
+<NativeFeelWebView
+  source={{ uri: 'https://example.com' }}
+  colorScheme={theme}                                  // default: device scheme
+  backgroundColor={{ light: '#fff', dark: '#121212' }} // shown before first paint
+  darkClass="dark"                                     // optional, Tailwind
+/>
+```
+
+```css
+header { padding-top: var(--rn-safe-area-inset-top, env(safe-area-inset-top, 0px)); }
+footer { padding-bottom: var(--rn-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)); }
+html[data-theme='dark'] body { background: #121212; }
+```
+
+```js
+window.RNNativeFeel.state; // { insets, colorScheme, ... }
+window.addEventListener('rnnativefeel', (e) => e.detail);
+```
+
+Hook for your own WebView:
+
+```tsx
+const { ref, containerProps, webViewProps, ready } = useNativeFeelWebView({ colorScheme: theme });
+<View style={{ flex: 1 }} {...containerProps}>{ready && <WebView ref={ref} {...webViewProps} source={{ uri }} />}</View>
+```
+
+Web page helpers (no RN dependency):
+
+```ts
+import { getNativeFeel, onNativeFeelChange } from 'react-native-webview-native-feel/web';
+```
+
+## Notes
+
+- Accepts all WebView props; ref is the normal WebView ref. edges={['bottom']} limits injected edges; insets={...} fixes values.
+- CSS @media (prefers-color-scheme) still follows the OS; use html[data-theme] or the dark class for app-controlled themes. JS matchMedia is patched to follow the app.
+- iOS: contentInsetAdjustmentBehavior defaults to "never".
+- Needs a SafeAreaProvider above (Expo Router / React Navigation provide one).
+- Companion: react-native-safe-area-colors (status bar / bottom inset colors per screen).
+
+## Docs
+
+- README: https://github.com/lumpen-mya/react-native-webview-native-feel#readme
