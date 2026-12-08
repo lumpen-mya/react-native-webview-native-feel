@@ -10,7 +10,7 @@ Make pages inside [`react-native-webview`](https://github.com/react-native-webvi
 ## Install
 
 ```sh
-npm i github:lumpen-mya/react-native-webview-native-feel
+npm i react-native-webview-native-feel
 # peer deps: react-native-webview, react-native-safe-area-context
 ```
 
