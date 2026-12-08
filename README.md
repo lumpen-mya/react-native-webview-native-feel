@@ -5,7 +5,7 @@ Make pages inside [`react-native-webview`](https://github.com/react-native-webvi
 - **Safe-area CSS variables.** `--safe-area-inset-top|right|bottom|left` come from `react-native-safe-area-context`. `env(safe-area-inset-*)` is unreliable in WebViews: Android only forwards it in recent WebView versions, and iOS fills it in late.
 - **App color scheme before first paint.** `<html class="dark" data-theme="dark" style="color-scheme: dark">` is set before your page's scripts run, so `next-themes`/Tailwind `dark:` style pages don't flash light.
 - **No white flash.** The native WebView and `<html>` get your background color while the page is still loading.
-- **Live updates.** Rotation, keyboard-free inset changes and theme toggles are pushed into the open page.
+- **Live updates.** Rotation, inset changes and theme toggles are pushed into the open page.
 
 ## Install
 
@@ -72,6 +72,10 @@ const off = onNativeFeelChange(({ insets, colorScheme }) => { /* … */ });
 ## How it works
 
 `buildInjectionScript()` produces a dependency-free script used as `injectedJavaScriptBeforeContentLoaded`. On Android it can run before `<html>` exists, so it waits with a `MutationObserver`. Later changes go through `injectJavaScript()`. The script never throws into the page.
+
+## Debugging
+
+[rn-agent-devtools](https://github.com/lumpen-mya/rn-agent-devtools) `webview insets` prints what the page actually received: `env()` values, the injected variables and the color-scheme state.
 
 ## License
 
