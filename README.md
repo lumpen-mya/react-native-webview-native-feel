@@ -142,6 +142,11 @@ const js = nativeFeelScript({
 
 - [`react-native-safe-area-colors`](https://github.com/lumpen-mya/react-native-safe-area-colors): color the status bar area and bottom safe area per screen.
 
+## Changelog
+
+- **0.2.0** — Insets computed for where the WebView actually sits; iOS `contentInsetAdjustmentBehavior="never"`; `matchMedia` follows the app; background no longer overrides the page's `html` background. Breaking: options are flat props (no `nativeFeel={{}}`), CSS variables are `--rn-safe-area-inset-*`, `themeAttribute` is an attribute name and the class is opt-in via `darkClass`, page global is `window.RNNativeFeel` and the event is `rnnativefeel`.
+- **0.1.0** — Initial release.
+
 ## License
 
 MIT
