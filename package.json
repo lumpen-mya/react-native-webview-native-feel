@@ -1,6 +1,6 @@
 {
   "name": "react-native-webview-native-feel",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Make react-native-webview pages feel native: inject safe area insets as CSS variables (relative to where the WebView actually sits), sync the app's light/dark theme into the page before first paint, and remove the white flash. Expo and bare React Native, iOS and Android.",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
