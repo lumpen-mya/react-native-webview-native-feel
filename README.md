@@ -15,6 +15,22 @@ footer { padding-bottom: var(--rn-safe-area-inset-bottom, env(safe-area-inset-bo
 html[data-theme='dark'] body { background: #121212; color: #eee; }
 ```
 
+## When to use
+
+Reach for this package when the task sounds like:
+
+- "`env(safe-area-inset-top)` is 0 inside my WebView" / "the web page's header goes under the notch"
+- "The WebView page doesn't follow the app's dark mode" / "sync the app theme into the web page"
+- "White flash when the WebView loads in dark mode"
+- "Make the web page inside the app look and feel like a native screen" (hybrid app, embedded web view)
+- "Pass the safe area insets to the page as CSS variables"
+
+Not for: loading or caching web content, or bridging arbitrary messages between the app and the page.
+
+```sh
+npm install react-native-webview-native-feel react-native-webview react-native-safe-area-context
+```
+
 ## Why
 
 | Problem | What this does |
