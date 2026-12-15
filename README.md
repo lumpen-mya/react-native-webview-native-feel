@@ -31,6 +31,12 @@ Not for: loading or caching web content, or bridging arbitrary messages between 
 npm install react-native-webview-native-feel react-native-webview react-native-safe-area-context
 ```
 
+For coding agents (Claude Code, Codex, Cursor, …), install the agent skill so the agent knows when and how to use it:
+
+```sh
+npx skills add lumpen-mya/react-native-webview-native-feel
+```
+
 ## Why
 
 | Problem | What this does |
